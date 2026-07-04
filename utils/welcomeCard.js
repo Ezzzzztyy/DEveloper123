@@ -105,21 +105,7 @@ async function generateWelcomeCard({ username, avatarURL }) {
   const canvas = createCanvas(CARD_WIDTH, CARD_HEIGHT);
   const ctx = canvas.getContext('2d');
 
-  // --- Фон: темный минималистичный, слегка скругленная карточка ---
-  ctx.save();
-  drawRoundedRect(ctx, 0, 0, CARD_WIDTH, CARD_HEIGHT, 20);
-  ctx.clip();
-  ctx.fillStyle = '#1e1f22';
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-  ctx.restore();
-
-  // Тонкая рамка по краю карточки
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-  ctx.lineWidth = 2;
-  drawRoundedRect(ctx, 2, 2, CARD_WIDTH - 4, CARD_HEIGHT - 4, 20);
-  ctx.stroke();
-  ctx.restore();
+  // --- Прозрачный фон: ничего не закрашиваем, canvas по умолчанию прозрачный ---
 
   // --- Круглый аватар пользователя с белой обводкой ---
   const avatarX = CARD_WIDTH / 2;
