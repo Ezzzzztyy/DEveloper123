@@ -35,7 +35,6 @@ module.exports = {
       const buffer = await generateWelcomeCard({
         username: interaction.user.username,
         avatarURL,
-        subtitle: `Ты участник №${interaction.guild.memberCount} на сервере ${interaction.guild.name}`,
       });
 
       const attachment = new AttachmentBuilder(buffer, { name: 'welcome-test.png' });

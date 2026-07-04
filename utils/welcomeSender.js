@@ -69,12 +69,10 @@ async function sendWelcomeCard(guild, member) {
 
   try {
     const avatarURL = member.user.displayAvatarURL({ extension: 'png', size: 256 });
-    const memberCount = guild.memberCount;
 
     const buffer = await generateWelcomeCard({
       username: member.user.username,
       avatarURL,
-      subtitle: `Ты участник №${memberCount} на сервере ${guild.name}`,
     });
 
     const attachment = new AttachmentBuilder(buffer, { name: 'welcome.png' });

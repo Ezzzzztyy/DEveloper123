@@ -3,9 +3,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const logger = require('./logger');
 
-const CARD_WIDTH = 1024;
-const CARD_HEIGHT = 450;
-const AVATAR_SIZE = 180;
+const CARD_WIDTH = 900;
+const CARD_HEIGHT = 500;
+const AVATAR_SIZE = 200;
 
 // Регистрируем шрифты, если они присутствуют в assets/fonts.
 // Если файлов нет - canvas будет использовать системный шрифт по умолчанию,
@@ -31,7 +31,7 @@ try {
 }
 
 /**
- * Рисует скругленный прямоугольник (используется для фоновых элементов).
+ * Рисует скругленный прямоугольник (используется для фона карточки).
  */
 function drawRoundedRect(ctx, x, y, width, height, radius) {
   ctx.beginPath();
@@ -57,85 +57,38 @@ function fitText(ctx, text, maxWidth) {
 }
 
 /**
- * Генерирует PNG-буфер карточки приветствия в стиле Maki.gg:
- * темный минималистичный фон, крупный заголовок WELCOME,
- * круглый аватар пользователя и его никнейм снизу.
+ * Генерирует PNG-буфер карточки приветствия: темный минималистичный фон,
+ * круглый аватар с белой обводкой сверху, жирный заголовок "Добро пожаловать"
+ * и никнейм пользователя снизу обычным шрифтом.
  *
  * @param {object} options
- * @param {string} options.username - Отображаемое имя пользователя
+ * @param {string} options.username - Отображаемое имя пользователя (username)
  * @param {string} options.avatarURL - Прямая ссылка на аватар (PNG/JPG)
- * @param {string} [options.subtitle] - Дополнительный текст (например, "Участник #42")
  * @returns {Promise<Buffer>} PNG буфер изображения
  */
-async function generateWelcomeCard({ username, avatarURL, subtitle }) {
+async function generateWelcomeCard({ username, avatarURL }) {
   const canvas = createCanvas(CARD_WIDTH, CARD_HEIGHT);
   const ctx = canvas.getContext('2d');
 
-  // --- Фон: темный градиент с легким виньетированием ---
-  const bgGradient = ctx.createLinearGradient(0, 0, CARD_WIDTH, CARD_HEIGHT);
-  bgGradient.addColorStop(0, '#0f0f14');
-  bgGradient.addColorStop(1, '#1a1a22');
-  ctx.fillStyle = bgGradient;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-
-  // Декоративные размытые круги на фоне (минималистичный акцент, как у Maki.gg)
+  // --- Фон: темный минималистичный, слегка скругленная карточка ---
   ctx.save();
-  ctx.globalAlpha = 0.18;
-  const accentGradient1 = ctx.createRadialGradient(
-    CARD_WIDTH * 0.85, CARD_HEIGHT * 0.15, 10,
-    CARD_WIDTH * 0.85, CARD_HEIGHT * 0.15, 260
-  );
-  accentGradient1.addColorStop(0, '#5865F2');
-  accentGradient1.addColorStop(1, 'rgba(88, 101, 242, 0)');
-  ctx.fillStyle = accentGradient1;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-
-  const accentGradient2 = ctx.createRadialGradient(
-    CARD_WIDTH * 0.1, CARD_HEIGHT * 0.9, 10,
-    CARD_WIDTH * 0.1, CARD_HEIGHT * 0.9, 220
-  );
-  accentGradient2.addColorStop(0, '#5865F2');
-  accentGradient2.addColorStop(1, 'rgba(88, 101, 242, 0)');
-  ctx.fillStyle = accentGradient2;
+  drawRoundedRect(ctx, 0, 0, CARD_WIDTH, CARD_HEIGHT, 20);
+  ctx.clip();
+  ctx.fillStyle = '#1e1f22';
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   ctx.restore();
 
   // Тонкая рамка по краю карточки
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
   ctx.lineWidth = 2;
-  drawRoundedRect(ctx, 4, 4, CARD_WIDTH - 8, CARD_HEIGHT - 8, 24);
+  drawRoundedRect(ctx, 2, 2, CARD_WIDTH - 4, CARD_HEIGHT - 4, 20);
   ctx.stroke();
   ctx.restore();
 
-  // --- Заголовок WELCOME ---
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.font = `700 68px "${fontFamilyBold}"`;
-  ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = 'rgba(88, 101, 242, 0.45)';
-  ctx.shadowBlur = 25;
-  ctx.fillText('WELCOME', CARD_WIDTH / 2, 100);
-  ctx.restore();
-
-  // Тонкая горизонтальная линия-разделитель под заголовком
-  ctx.save();
-  const lineGradient = ctx.createLinearGradient(CARD_WIDTH / 2 - 80, 0, CARD_WIDTH / 2 + 80, 0);
-  lineGradient.addColorStop(0, 'rgba(88, 101, 242, 0)');
-  lineGradient.addColorStop(0.5, 'rgba(88, 101, 242, 0.9)');
-  lineGradient.addColorStop(1, 'rgba(88, 101, 242, 0)');
-  ctx.strokeStyle = lineGradient;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(CARD_WIDTH / 2 - 80, 122);
-  ctx.lineTo(CARD_WIDTH / 2 + 80, 122);
-  ctx.stroke();
-  ctx.restore();
-
-  // --- Круглый аватар пользователя ---
+  // --- Круглый аватар пользователя с белой обводкой ---
   const avatarX = CARD_WIDTH / 2;
-  const avatarY = 250;
+  const avatarY = 160;
 
   try {
     let avatarImage;
@@ -146,15 +99,12 @@ async function generateWelcomeCard({ username, avatarURL, subtitle }) {
       avatarImage = null;
     }
 
-    // Внешнее свечение/кольцо вокруг аватара
+    // Белое кольцо-обводка вокруг аватара
     ctx.save();
     ctx.beginPath();
-    ctx.arc(avatarX, avatarY, AVATAR_SIZE / 2 + 10, 0, Math.PI * 2);
-    ctx.strokeStyle = '#5865F2';
-    ctx.lineWidth = 6;
-    ctx.shadowColor = 'rgba(88, 101, 242, 0.6)';
-    ctx.shadowBlur = 30;
-    ctx.stroke();
+    ctx.arc(avatarX, avatarY, AVATAR_SIZE / 2 + 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
     ctx.restore();
 
     ctx.save();
@@ -186,28 +136,24 @@ async function generateWelcomeCard({ username, avatarURL, subtitle }) {
     logger.error('Ошибка при отрисовке аватара:', err);
   }
 
-  // --- Никнейм пользователя ---
+  // --- Заголовок "Добро пожаловать" ---
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `600 44px "${fontFamilyBold}"`;
+  ctx.font = `700 52px "${fontFamilyBold}"`;
   ctx.fillStyle = '#ffffff';
-  const maxNameWidth = CARD_WIDTH - 120;
-  const displayName = fitText(ctx, username, maxNameWidth);
-  ctx.fillText(displayName, CARD_WIDTH / 2, 375);
+  ctx.fillText('Добро пожаловать', CARD_WIDTH / 2, 350);
   ctx.restore();
 
-  // --- Подзаголовок (опционально) ---
-  if (subtitle) {
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.font = `400 26px "${fontFamilyRegular}"`;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    const maxSubtitleWidth = CARD_WIDTH - 160;
-    const displaySubtitle = fitText(ctx, subtitle, maxSubtitleWidth);
-    ctx.fillText(displaySubtitle, CARD_WIDTH / 2, 415);
-    ctx.restore();
-  }
+  // --- Никнейм пользователя ---
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = `400 34px "${fontFamilyRegular}"`;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+  const maxNameWidth = CARD_WIDTH - 120;
+  const displayName = fitText(ctx, username, maxNameWidth);
+  ctx.fillText(displayName, CARD_WIDTH / 2, 410);
+  ctx.restore();
 
   return canvas.encode('png');
 }
