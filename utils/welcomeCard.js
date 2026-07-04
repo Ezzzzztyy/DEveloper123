@@ -7,27 +7,62 @@ const CARD_WIDTH = 900;
 const CARD_HEIGHT = 500;
 const AVATAR_SIZE = 200;
 
-// Регистрируем шрифты, если они присутствуют в assets/fonts.
-// Если файлов нет - canvas будет использовать системный шрифт по умолчанию,
-// поэтому бот не упадет даже без кастомных шрифтов.
+// Регистрируем шрифты для canvas. @napi-rs/canvas - это нативный рендерер без
+// доступа к системным/браузерным шрифтам "из коробки", поэтому шрифт ОБЯЗАТЕЛЬНО
+// нужно зарегистрировать явно через GlobalFonts, иначе текст не будет отрисован
+// вообще (без ошибок - просто пустое место).
+//
+// Приоритет:
+// 1) Кастомный шрифт Poppins, если он положен в assets/fonts (см. assets/fonts/README.md)
+// 2) Резервный шрифт DejaVu Sans (пакет dejavu-fonts-ttf), который копируется
+//    в assets/fonts автоматически при npm install (см. scripts/copyFonts.js).
+//    DejaVu Sans поддерживает кириллицу, поэтому русские никнеймы отображаются корректно.
 const fontsDir = path.join(__dirname, '..', 'assets', 'fonts');
-let fontFamilyBold = 'sans-serif';
-let fontFamilyRegular = 'sans-serif';
+let fontFamilyBold = null;
+let fontFamilyRegular = null;
 
-try {
-  const boldPath = path.join(fontsDir, 'Poppins-Bold.ttf');
-  const regularPath = path.join(fontsDir, 'Poppins-Regular.ttf');
+function tryRegister(filePath, familyName) {
+  if (!fs.existsSync(filePath)) return null;
+  try {
+    GlobalFonts.registerFromPath(filePath, familyName);
+    return familyName;
+  } catch (err) {
+    logger.warn(`Не удалось зарегистрировать шрифт ${filePath}:`, err.message);
+    return null;
+  }
+}
 
-  if (fs.existsSync(boldPath)) {
-    GlobalFonts.registerFromPath(boldPath, 'Poppins Bold');
-    fontFamilyBold = 'Poppins Bold';
-  }
-  if (fs.existsSync(regularPath)) {
-    GlobalFonts.registerFromPath(regularPath, 'Poppins Regular');
-    fontFamilyRegular = 'Poppins Regular';
-  }
-} catch (err) {
-  logger.warn('Не удалось загрузить кастомные шрифты, используется системный шрифт по умолчанию.', err);
+fontFamilyBold =
+  tryRegister(path.join(fontsDir, 'Poppins-Bold.ttf'), 'Poppins Bold') ||
+  tryRegister(path.join(fontsDir, 'Fallback-Bold.ttf'), 'Fallback Bold');
+
+fontFamilyRegular =
+  tryRegister(path.join(fontsDir, 'Poppins-Regular.ttf'), 'Poppins Regular') ||
+  tryRegister(path.join(fontsDir, 'Fallback-Regular.ttf'), 'Fallback Regular');
+
+if (!fontFamilyBold || !fontFamilyRegular) {
+  logger.error(
+    'Не удалось зарегистрировать ни один шрифт для генерации карточки приветствия. ' +
+      'Текст на карточке не будет отображаться. Убедитесь, что зависимость "dejavu-fonts-ttf" установлена и выполнялся "npm install".'
+  );
+}
+
+// Финальный fallback на случай полного отсутствия файлов - без кавычек,
+// т.к. кавычки вокруг родового имени семейства ломают разбор строки шрифта.
+fontFamilyBold = fontFamilyBold || 'sans-serif';
+fontFamilyRegular = fontFamilyRegular || 'sans-serif';
+
+const GENERIC_FONT_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy']);
+
+/**
+ * Строит корректную CSS-подобную строку шрифта для canvas.
+ * Родовые имена (sans-serif и т.д.) НЕ оборачиваются в кавычки, так как
+ * кавычки вокруг них ломают разбор шрифта в canvas и текст просто не рисуется.
+ * Имена с пробелами (например, "Fallback Bold") оборачиваются в кавычки.
+ */
+function buildFont(weight, size, family) {
+  const safeFamily = GENERIC_FONT_FAMILIES.has(family) ? family : `"${family}"`;
+  return `${weight} ${size}px ${safeFamily}`;
 }
 
 /**
@@ -126,7 +161,7 @@ async function generateWelcomeCard({ username, avatarURL }) {
       ctx.fillStyle = '#2b2b36';
       ctx.fillRect(avatarX - AVATAR_SIZE / 2, avatarY - AVATAR_SIZE / 2, AVATAR_SIZE, AVATAR_SIZE);
       ctx.fillStyle = '#8a8a9a';
-      ctx.font = `700 90px "${fontFamilyBold}"`;
+      ctx.font = buildFont(700, 90, fontFamilyBold);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('?', avatarX, avatarY + 8);
@@ -140,7 +175,7 @@ async function generateWelcomeCard({ username, avatarURL }) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `700 52px "${fontFamilyBold}"`;
+  ctx.font = buildFont(700, 52, fontFamilyBold);
   ctx.fillStyle = '#ffffff';
   ctx.fillText('Добро пожаловать', CARD_WIDTH / 2, 350);
   ctx.restore();
@@ -148,7 +183,7 @@ async function generateWelcomeCard({ username, avatarURL }) {
   // --- Никнейм пользователя ---
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.font = `400 34px "${fontFamilyRegular}"`;
+  ctx.font = buildFont(400, 34, fontFamilyRegular);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
   const maxNameWidth = CARD_WIDTH - 120;
   const displayName = fitText(ctx, username, maxNameWidth);
